@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!--
+  templates/base.html
+  Template base — todos os outros herdam deste via {% extends "base.html" %}.
+  Define o layout geral: navbar, container, scripts globais.
+-->
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Controle de Estoque{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+
+  <!-- Barra de navegação principal -->
+  <nav class="navbar">
+    <a href="/" class="navbar-brand">📦 Estoque</a>
+    <ul class="navbar-links">
+      <li><a href="/produtos">Produtos</a></li>
+      <li><a href="/enderecos">Endereços</a></li>
+      <li><a href="/contagens">Registrar Contagem</a></li>
+      <li><a href="/saldo">Saldo por Endereço</a></li>
+      <li><a href="/divergencia">Relatório Divergência</a></li>
+    </ul>
+  </nav>
+
+  <!-- Área de mensagens de feedback (erros/sucessos) — preenchida via JS -->
+  <div id="mensagem-global" class="mensagem hidden"></div>
+
+  <!-- Conteúdo específico de cada página -->
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <!-- Script global com funções utilitárias compartilhadas -->
+  <script src="{{ url_for('static', filename='js/utils.js') }}"></script>
+
+  <!-- Scripts específicos da página -->
+  {% block scripts %}{% endblock %}
+
+</body>
+</html>

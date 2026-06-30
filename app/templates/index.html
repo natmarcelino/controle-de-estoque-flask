@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}Início — Controle de Estoque{% endblock %}
+
+{% block content %}
+<!-- templates/index.html — Página inicial com cards de acesso rápido -->
+<h1>Controle de Estoque por Endereços</h1>
+<p>Selecione uma opção abaixo para começar:</p>
+
+<div class="card-grid">
+
+  <a href="/produtos" class="card">
+    <h2>🏷️ Produtos</h2>
+    <p>Cadastrar, editar e listar produtos (SKU, descrição, unidade).</p>
+  </a>
+
+  <a href="/enderecos" class="card">
+    <h2>📍 Endereços</h2>
+    <p>Gerenciar endereços físicos do armazém (ex: R01-P03-N02-A05).</p>
+  </a>
+
+  <a href="/contagens" class="card">
+    <h2>🔢 Registrar Contagem</h2>
+    <p>Informar a quantidade de um produto encontrada em um endereço.</p>
+  </a>
+
+  <a href="/saldo" class="card">
+    <h2>📊 Saldo por Endereço</h2>
+    <p>Ver a quantidade atual de cada produto em um endereço.</p>
+  </a>
+
+  <a href="/divergencia" class="card">
+    <h2>📈 Relatório de Divergência</h2>
+    <p>Comparar as duas últimas contagens de cada produto num endereço.</p>
+  </a>
+
+</div>
+{% endblock %}

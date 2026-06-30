@@ -1,0 +1,168 @@
+{% extends "base.html" %}
+{% block title %}Registrar Contagem{% endblock %}
+
+{% block content %}
+<!--
+  templates/contagens/registrar.html
+  Formulário para registrar uma nova contagem.
+  Carrega a lista de produtos e endereços da API para popular os selects.
+-->
+
+<h1>Registrar Contagem</h1>
+
+<section class="form-section">
+  <form id="form-contagem">
+
+    <div class="form-group">
+      <label for="produto">Produto (SKU) *</label>
+      <!-- Select preenchido via JS com todos os produtos cadastrados -->
+      <select id="produto" required>
+        <option value="">Carregando produtos...</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="endereco">Endereço *</label>
+      <select id="endereco" required>
+        <option value="">Carregando endereços...</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="quantidade">Quantidade *</label>
+      <input type="number" id="quantidade" min="0" placeholder="0" required>
+    </div>
+
+    <div class="form-group">
+      <label for="usuario">Usuário (quem está contando) *</label>
+      <input type="text" id="usuario" placeholder="Ex: joao.silva" required>
+    </div>
+
+    <div class="form-group">
+      <label for="data_hora">Data/Hora (opcional — padrão: agora em UTC)</label>
+      <!-- datetime-local não envia timezone; convertemos para UTC no JS -->
+      <input type="datetime-local" id="data_hora">
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Registrar Contagem</button>
+    </div>
+  </form>
+</section>
+
+<!-- Seção de importação CSV (bônus) -->
+<section class="form-section" style="margin-top:2rem">
+  <h2>Importar Contagens via CSV</h2>
+  <p>Formato esperado: <code>sku,endereco,quantidade,usuario,data_hora</code></p>
+  <a href="/static/exemplo_contagens.csv" download class="btn btn-secondary" style="margin-bottom:1rem">
+    ⬇ Baixar CSV de exemplo
+  </a>
+  <div class="form-group">
+    <label for="arquivo-csv">Arquivo CSV</label>
+    <input type="file" id="arquivo-csv" accept=".csv">
+  </div>
+  <button class="btn btn-primary" id="btn-importar">Importar</button>
+  <div id="resultado-importacao" style="margin-top:1rem"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ============================================================
+// Carrega produtos e endereços da API para popular os selects
+// ============================================================
+async function carregarOpcoes() {
+  // Busca todos os produtos (sem paginação — per_page alto)
+  const prods = await apiFetch("/api/produtos?per_page=1000");
+  if (prods) {
+    const sel = document.getElementById("produto");
+    sel.innerHTML = `<option value="">Selecione um produto...</option>` +
+      prods.items.map(p => `<option value="${p.sku}">${p.sku} — ${p.descricao} (${p.unidade})</option>`).join("");
+  }
+
+  // Busca todos os endereços
+  const ends = await apiFetch("/api/enderecos?per_page=1000");
+  if (ends) {
+    const sel = document.getElementById("endereco");
+    sel.innerHTML = `<option value="">Selecione um endereço...</option>` +
+      ends.items.map(e => `<option value="${e.codigo}">${e.codigo}${e.descricao ? " — " + e.descricao : ""}</option>`).join("");
+  }
+}
+
+// ============================================================
+// Submissão do formulário de contagem
+// ============================================================
+document.getElementById("form-contagem").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const dataHoraLocal = document.getElementById("data_hora").value;
+
+  // Converte datetime-local (sem TZ) para ISO 8601 UTC
+  // Se não informado, deixa em branco (a API usará o momento atual)
+  let dataHoraISO = "";
+  if (dataHoraLocal) {
+    // new Date() interpreta como local do navegador; toISOString() converte para UTC
+    dataHoraISO = new Date(dataHoraLocal).toISOString();
+  }
+
+  const payload = {
+    sku:       document.getElementById("produto").value,
+    endereco:  document.getElementById("endereco").value,
+    quantidade: parseInt(document.getElementById("quantidade").value, 10),
+    usuario:   document.getElementById("usuario").value.trim(),
+  };
+
+  if (dataHoraISO) payload.data_hora = dataHoraISO;
+
+  const resultado = await apiFetch("/api/contagens", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  if (resultado) {
+    exibirMensagem(
+      `Contagem registrada! ${resultado.produto_sku} em ${resultado.endereco_codigo}: ${resultado.quantidade} ${resultado.produto_descricao}`,
+      "sucesso"
+    );
+    document.getElementById("form-contagem").reset();
+  }
+});
+
+// ============================================================
+// Importação CSV (bônus)
+// ============================================================
+document.getElementById("btn-importar").addEventListener("click", async () => {
+  const input = document.getElementById("arquivo-csv");
+  if (!input.files[0]) {
+    exibirMensagem("Selecione um arquivo CSV.", "erro");
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("arquivo", input.files[0]);
+
+  try {
+    const resp = await fetch("/api/contagens/importar-csv", {
+      method: "POST",
+      body: formData, // fetch define o Content-Type multipart automaticamente
+    });
+    const dados = await resp.json();
+
+    const divRes = document.getElementById("resultado-importacao");
+    divRes.innerHTML = `
+      <p class="sucesso-inline">✅ ${dados.importados} contagem(ns) importada(s).</p>
+      ${dados.erros.length ? `
+        <p class="erro-inline">⚠️ ${dados.erros.length} linha(s) com erro:</p>
+        <ul>${dados.erros.map(err => `<li>Linha ${err.linha}: ${err.erro}</li>`).join("")}</ul>
+      ` : ""}
+    `;
+  } catch (err) {
+    exibirMensagem("Erro ao importar CSV: " + err.message, "erro");
+  }
+});
+
+// Carrega selects ao abrir a página
+carregarOpcoes();
+</script>
+{% endblock %}

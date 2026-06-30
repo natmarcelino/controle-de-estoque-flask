@@ -1,0 +1,119 @@
+{% extends "base.html" %}
+{% block title %}Relatório de Divergência{% endblock %}
+
+{% block content %}
+<!--
+  templates/relatorios/divergencia.html
+  Exibe a diferença entre as duas últimas contagens de cada produto
+  em um endereço selecionado.
+  Destaca visualmente: aumento (verde), redução (vermelho), estável (cinza),
+  sem histórico (amarelo).
+-->
+
+<h1>Relatório de Divergência</h1>
+
+<section class="form-section">
+  <div class="form-group">
+    <label for="endereco">Selecione o Endereço</label>
+    <select id="endereco">
+      <option value="">Carregando...</option>
+    </select>
+  </div>
+  <button class="btn btn-primary" id="btn-consultar">Gerar Relatório</button>
+</section>
+
+<!-- Legenda visual -->
+<div class="legenda" style="display:none" id="legenda">
+  <span class="badge aumento">▲ Aumento</span>
+  <span class="badge reducao">▼ Redução</span>
+  <span class="badge estavel">= Estável</span>
+  <span class="badge sem-historico">? Sem histórico</span>
+</div>
+
+<section id="resultado" style="display:none">
+  <h2 id="titulo-resultado"></h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>SKU</th>
+        <th>Descrição</th>
+        <th>Qtd Anterior</th>
+        <th>Qtd Atual</th>
+        <th>Diferença</th>
+        <th>Status</th>
+        <th>Data Atual</th>
+      </tr>
+    </thead>
+    <tbody id="corpo-div"></tbody>
+  </table>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+async function carregarEnderecos() {
+  const dados = await apiFetch("/api/enderecos?per_page=1000");
+  if (!dados) return;
+  const sel = document.getElementById("endereco");
+  sel.innerHTML = `<option value="">Selecione um endereço...</option>` +
+    dados.items.map(e =>
+      `<option value="${e.codigo}">${e.codigo}${e.descricao ? " — " + e.descricao : ""}</option>`
+    ).join("");
+}
+
+// Mapeia o status da API para badge CSS e ícone legível
+const STATUS_CONFIG = {
+  aumento:       { classe: "aumento",       icone: "▲", label: "Aumento" },
+  reducao:       { classe: "reducao",       icone: "▼", label: "Redução" },
+  estavel:       { classe: "estavel",       icone: "=", label: "Estável" },
+  sem_historico: { classe: "sem-historico", icone: "?", label: "Sem histórico" },
+};
+
+document.getElementById("btn-consultar").addEventListener("click", async () => {
+  const codigo = document.getElementById("endereco").value;
+  if (!codigo) {
+    exibirMensagem("Selecione um endereço.", "erro");
+    return;
+  }
+
+  const dados = await apiFetch(`/api/relatorios/divergencia/${encodeURIComponent(codigo)}`);
+  if (!dados) return;
+
+  document.getElementById("titulo-resultado").textContent =
+    `Divergência — ${dados.endereco.codigo} (${dados.total} produto(s))`;
+
+  const tbody = document.getElementById("corpo-div");
+
+  if (dados.divergencias.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="7">Nenhum dado encontrado para este endereço.</td></tr>`;
+  } else {
+    tbody.innerHTML = dados.divergencias.map(item => {
+      const cfg = STATUS_CONFIG[item.status] || STATUS_CONFIG.sem_historico;
+
+      // Formata a diferença: mostra sinal explícito (+/-) quando há histórico
+      const difTexto = item.diferenca === null
+        ? "—"
+        : (item.diferenca > 0 ? `+${item.diferenca}` : `${item.diferenca}`);
+
+      return `
+        <tr class="linha-${cfg.classe}">
+          <td><code>${item.sku}</code></td>
+          <td>${item.descricao}</td>
+          <td>${item.quantidade_anterior ?? "—"}</td>
+          <td><strong>${item.quantidade_atual}</strong></td>
+          <td class="diferenca ${cfg.classe}">${difTexto}</td>
+          <td><span class="badge ${cfg.classe}">${cfg.icone} ${cfg.label}</span></td>
+          <td>${formatarData(item.data_atual)}</td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  document.getElementById("resultado").style.display = "block";
+  document.getElementById("legenda").style.display = "flex";
+});
+
+carregarEnderecos();
+</script>
+{% endblock %}

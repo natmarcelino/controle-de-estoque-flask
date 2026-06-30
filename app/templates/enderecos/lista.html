@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% block title %}Endereços{% endblock %}
+
+{% block content %}
+<!--
+  templates/enderecos/lista.html
+  Mesma estrutura da tela de produtos — lista, cadastra e edita endereços.
+-->
+
+<h1>Endereços de Armazém</h1>
+
+<section class="form-section">
+  <h2 id="form-titulo">Novo Endereço</h2>
+  <form id="form-endereco">
+
+    <div class="form-group">
+      <label for="codigo">Código *</label>
+      <input type="text" id="codigo" placeholder="Ex: R01-P03-N02-A05" required>
+      <small>Formato sugerido: Rxx-Pxx-Nxx-Axx (rua-posição-nível-andar)</small>
+    </div>
+
+    <div class="form-group">
+      <label for="descricao">Descrição (opcional)</label>
+      <input type="text" id="descricao" placeholder="Ex: Corredor principal, nível 2">
+    </div>
+
+    <div class="form-actions">
+      <button type="submit" class="btn btn-primary">Salvar</button>
+      <button type="button" class="btn btn-secondary" id="btn-cancelar" style="display:none">Cancelar</button>
+    </div>
+  </form>
+</section>
+
+<section class="list-section">
+  <h2>Lista de Endereços</h2>
+
+  <div class="search-bar">
+    <input type="text" id="busca" placeholder="Buscar por código ou descrição...">
+    <button class="btn btn-secondary" id="btn-buscar">Buscar</button>
+  </div>
+
+  <table id="tabela-enderecos">
+    <thead>
+      <tr>
+        <th>Código</th>
+        <th>Descrição</th>
+        <th>Ações</th>
+      </tr>
+    </thead>
+    <tbody id="corpo-tabela">
+      <tr><td colspan="3">Carregando...</td></tr>
+    </tbody>
+  </table>
+
+  <div class="paginacao" id="paginacao"></div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+let paginaAtual = 1;
+let modoEdicao = false;
+let codigoEditando = null;
+
+async function carregarEnderecos(pagina = 1) {
+  const q = document.getElementById("busca").value.trim();
+  const url = `/api/enderecos?page=${pagina}&per_page=10${q ? "&q=" + encodeURIComponent(q) : ""}`;
+
+  const dados = await apiFetch(url);
+  if (!dados) return;
+
+  paginaAtual = dados.page;
+  const tbody = document.getElementById("corpo-tabela");
+
+  if (dados.items.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="3">Nenhum endereço encontrado.</td></tr>`;
+    document.getElementById("paginacao").innerHTML = "";
+    return;
+  }
+
+  tbody.innerHTML = dados.items.map(e => `
+    <tr>
+      <td><code>${e.codigo}</code></td>
+      <td>${e.descricao || "<em>—</em>"}</td>
+      <td>
+        <button class="btn btn-sm btn-secondary"
+          onclick="editarEndereco('${e.codigo}', '${(e.descricao || "").replace(/'/g, "\\'")}')">Editar</button>
+        <button class="btn btn-sm btn-danger" onclick="removerEndereco('${e.codigo}')">Remover</button>
+      </td>
+    </tr>
+  `).join("");
+
+  renderizarPaginacao("paginacao", dados.page, dados.pages, carregarEnderecos);
+}
+
+document.getElementById("form-endereco").addEventListener("submit", async (e) => {
+  e.preventDefault();
+
+  const codigo = document.getElementById("codigo").value.trim().toUpperCase();
+  const descricao = document.getElementById("descricao").value.trim();
+
+  let resultado;
+  if (modoEdicao) {
+    // PUT atualiza apenas a descrição; código não muda
+    resultado = await apiFetch(`/api/enderecos/${codigoEditando}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ descricao }),
+    });
+  } else {
+    // POST cria novo endereço
+    resultado = await apiFetch("/api/enderecos", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ codigo, descricao: descricao || null }),
+    });
+  }
+
+  if (resultado) {
+    exibirMensagem(modoEdicao ? "Endereço atualizado!" : "Endereço criado!", "sucesso");
+    cancelarEdicao();
+    carregarEnderecos(paginaAtual);
+  }
+});
+
+function editarEndereco(codigo, descricao) {
+  modoEdicao = true;
+  codigoEditando = codigo;
+  document.getElementById("form-titulo").textContent = `Editando: ${codigo}`;
+  document.getElementById("codigo").value = codigo;
+  document.getElementById("codigo").disabled = true;
+  document.getElementById("descricao").value = descricao;
+  document.getElementById("btn-cancelar").style.display = "inline-block";
+  document.getElementById("form-endereco").scrollIntoView({ behavior: "smooth" });
+}
+
+function cancelarEdicao() {
+  modoEdicao = false;
+  codigoEditando = null;
+  document.getElementById("form-titulo").textContent = "Novo Endereço";
+  document.getElementById("form-endereco").reset();
+  document.getElementById("codigo").disabled = false;
+  document.getElementById("btn-cancelar").style.display = "none";
+}
+
+async function removerEndereco(codigo) {
+  if (!confirm(`Remover endereço ${codigo}? As contagens associadas também serão removidas.`)) return;
+  const ok = await apiFetch(`/api/enderecos/${codigo}`, { method: "DELETE" });
+  if (ok !== null) {
+    exibirMensagem("Endereço removido.", "sucesso");
+    carregarEnderecos(paginaAtual);
+  }
+}
+
+document.getElementById("btn-cancelar").addEventListener("click", cancelarEdicao);
+document.getElementById("btn-buscar").addEventListener("click", () => carregarEnderecos(1));
+document.getElementById("busca").addEventListener("keydown", (e) => {
+  if (e.key === "Enter") carregarEnderecos(1);
+});
+
+carregarEnderecos();
+</script>
+{% endblock %}

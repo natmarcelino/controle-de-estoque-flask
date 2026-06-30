@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Saldo por Endereço{% endblock %}
+
+{% block content %}
+<!--
+  templates/relatorios/saldo.html
+  Seleciona um endereço e exibe a quantidade atual de cada produto.
+-->
+
+<h1>Saldo Atual por Endereço</h1>
+
+<section class="form-section">
+  <div class="form-group">
+    <label for="endereco">Selecione o Endereço</label>
+    <select id="endereco">
+      <option value="">Carregando...</option>
+    </select>
+  </div>
+  <button class="btn btn-primary" id="btn-consultar">Consultar</button>
+</section>
+
+<!-- Resultado da consulta — preenchido via JS -->
+<section id="resultado" style="display:none">
+  <h2 id="titulo-resultado"></h2>
+  <p id="subtitulo"></p>
+
+  <table>
+    <thead>
+      <tr>
+        <th>SKU</th>
+        <th>Descrição</th>
+        <th>Unidade</th>
+        <th>Quantidade Atual</th>
+        <th>Última Contagem</th>
+        <th>Usuário</th>
+      </tr>
+    </thead>
+    <tbody id="corpo-saldo"></tbody>
+  </table>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Carrega endereços para o select
+async function carregarEnderecos() {
+  const dados = await apiFetch("/api/enderecos?per_page=1000");
+  if (!dados) return;
+  const sel = document.getElementById("endereco");
+  sel.innerHTML = `<option value="">Selecione um endereço...</option>` +
+    dados.items.map(e =>
+      `<option value="${e.codigo}">${e.codigo}${e.descricao ? " — " + e.descricao : ""}</option>`
+    ).join("");
+}
+
+// Consulta o saldo do endereço selecionado
+document.getElementById("btn-consultar").addEventListener("click", async () => {
+  const codigo = document.getElementById("endereco").value;
+  if (!codigo) {
+    exibirMensagem("Selecione um endereço.", "erro");
+    return;
+  }
+
+  const dados = await apiFetch(`/api/relatorios/saldo/${encodeURIComponent(codigo)}`);
+  if (!dados) return;
+
+  document.getElementById("titulo-resultado").textContent =
+    `Saldo — ${dados.endereco.codigo}`;
+  document.getElementById("subtitulo").textContent =
+    `${dados.total_produtos} produto(s) encontrado(s).`;
+
+  const tbody = document.getElementById("corpo-saldo");
+
+  if (dados.saldo.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="6">Nenhuma contagem registrada para este endereço.</td></tr>`;
+  } else {
+    tbody.innerHTML = dados.saldo.map(item => `
+      <tr>
+        <td><code>${item.sku}</code></td>
+        <td>${item.descricao}</td>
+        <td>${item.unidade}</td>
+        <td><strong>${item.quantidade}</strong></td>
+        <td>${formatarData(item.ultima_contagem)}</td>
+        <td>${item.usuario}</td>
+      </tr>
+    `).join("");
+  }
+
+  document.getElementById("resultado").style.display = "block";
+});
+
+carregarEnderecos();
+</script>
+{% endblock %}
