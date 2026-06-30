@@ -1,0 +1,6 @@
+sku;endereco;quantidade;usuario;data_hora
+SKOL-LT-350;C01-P01-N01-A01;480;carlos.almoxarife;2024-03-01T08:00:00Z
+BRAH-LT-350;C01-P01-N01-A01;360;carlos.almoxarife;2024-03-01T08:10:00Z
+ANT-LT-350;C01-P01-N01-A01;240;fernanda.estoque;2024-03-01T08:20:00Z
+CORONA-LN-330;C01-P02-N01-A01;120;fernanda.estoque;2024-03-01T09:00:00Z
+AGUA-500;EST-P01-N01-A01;30;rodrigo.logistica;2024-03-02T10:00:00Z
