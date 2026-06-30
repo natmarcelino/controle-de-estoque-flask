@@ -1,0 +1,11 @@
+# requirements.txt
+# Dependências fixadas para garantir reprodutibilidade.
+# Instale com: pip install -r requirements.txt
+
+Flask==3.0.3
+Flask-SQLAlchemy==3.1.1
+SQLAlchemy==2.0.30
+python-dotenv==1.0.1
+
+# Para conectar ao SQL Server (descomente se for usar SQL Server):
+# pyodbc==5.1.0

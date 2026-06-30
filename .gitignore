@@ -1,0 +1,30 @@
+# .gitignore
+
+# Ambiente virtual Python
+venv/
+.venv/
+env/
+.env
+
+# Bytecode Python
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Banco SQLite local
+*.db
+*.sqlite3
+
+# Variáveis de ambiente (contém senhas!)
+.env
+
+# IDEs
+.vscode/
+.idea/
+*.swp
+
+# macOS
+.DS_Store
+
+# Logs
+*.log
